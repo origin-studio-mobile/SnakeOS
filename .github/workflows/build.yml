@@ -1,0 +1,51 @@
+name: Compilar APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v6
+
+      - name: Extrair o ZIP
+        run: |
+          ZIP=$(find . -maxdepth 1 -iname '*.zip' | head -n 1)
+          [ -n "$ZIP" ] || { echo "::error::Nenhum ZIP na raiz do repositório"; exit 1; }
+          unzip -q "$ZIP" -d projeto
+          SETTINGS=$(find projeto -name 'settings.gradle*' | head -n 1)
+          [ -n "$SETTINGS" ] || { echo "::error::O ZIP não contém um projeto Android"; exit 1; }
+          echo "PROJETO=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - name: Instalar Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Preparar Android SDK
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-37.0" || echo "O Gradle vai tentar baixar a plataforma"
+
+      - name: Criar chave de assinatura debug
+        run: |
+          echo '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' | base64 -d > "$PROJETO/debug.keystore"
+
+      - name: Compilar
+        run: |
+          cd "$PROJETO"
+          bash gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Enviar APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: SnakeOS-APK
+          path: ${{ env.PROJETO }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
